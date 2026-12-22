@@ -2,6 +2,10 @@
 // 前端主元件：商家搜尋、卡包勾選（localStorage 保存）、回饋排序與金額試算。
 // 卡包免登入版存在瀏覽器 localStorage；要做帳號同步時改呼叫 /api/wallet（見 README）。
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import AppHeader from "@/components/AppHeader";
+import { loadFavorites, saveFavorites } from "@/lib/favorites";
+import { loadPreferences } from "@/lib/preferences";
 import {
   ALL_MERCHANTS, CARDS, CARD_BY_ID, CATEGORIES, DATA_DATE, POPULAR,
   fmtRate, getOptions, scoreMerchant, todayTaipei,
@@ -20,15 +24,20 @@ const PAY_FILTERS: { value: PayFilter; label: string }[] = [
   { value: "jkopay", label: "街口支付" },
 ];
 
-export default function CardRewardSearch() {
+export default function CardRewardSearch({ resultOnly = false, initialMerchant }: { resultOnly?: boolean; initialMerchant?: string }) {
+  const router = useRouter();
   const [wallet, setWallet] = useState<WalletEntry[]>([]);
   const [walletLoaded, setWalletLoaded] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
   useEffect(() => { setWallet(loadWallet()); setWalletLoaded(true); }, []);
   useEffect(() => { if (walletLoaded) saveWallet(wallet); }, [wallet, walletLoaded]);
+  useEffect(() => { setFavorites(loadFavorites()); setFavoritesLoaded(true); }, []);
+  useEffect(() => { if (favoritesLoaded) saveFavorites(favorites); }, [favorites, favoritesLoaded]);
 
   const today = useMemo(() => todayTaipei(), []);
   const [query, setQuery] = useState("");
-  const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [selectedName, setSelectedName] = useState<string | null>(initialMerchant ?? null);
   const [category, setCategory] = useState<string | null>(null);
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
   const [amount, setAmount] = useState(1000);
@@ -36,6 +45,7 @@ export default function CardRewardSearch() {
     const d = todayTaipei().getDay();
     return d === 0 || d === 6;
   });
+  useEffect(() => { setAmount(loadPreferences().defaultAmount); }, []);
 
   const walletIds = useMemo(() => new Set(wallet.map((w) => w.cardId)), [wallet]);
 
@@ -92,19 +102,23 @@ export default function CardRewardSearch() {
   }, [options]);
 
   const pickMerchant = (name: string) => {
-    setSelectedName(name);
-    setQuery("");
-    setCategory(null);
+    router.push(`/result?shop=${encodeURIComponent(name)}`);
   };
+
+  const toggleFavorite = (name: string) => setFavorites((current) => current.includes(name)
+    ? current.filter((item) => item !== name)
+    : [...current, name]);
 
   const bestOfMerchant = (m: Merchant): Option | undefined => getOptions(m, engineState)[0];
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-            <main className="mx-auto w-full max-w-[880px] px-4 pb-16">
+      <AppHeader section={resultOnly ? "REWARD RESULT" : "FIND YOUR BEST CARD"} />
+      <main className="page-shell">
         {/* 搜尋 */}
-        <section className="pt-6">
-          <h1 className="text-[clamp(28px,7vw,42px)] font-black leading-tight">
+        {!resultOnly && <section className="page-intro pt-2">
+          <div className="eyebrow"><span className="eyebrow-dot" />SMART CARD MATCH</div>
+          <h1 className="mt-3 text-[clamp(28px,7vw,42px)] font-black leading-tight">
             刷哪張<span className="bg-[linear-gradient(transparent_62%,var(--warn-line)_62%)]">回饋最高</span>？
           </h1>
           <p className="mt-2 text-[15px] text-[var(--dim)]">
@@ -134,9 +148,9 @@ export default function CardRewardSearch() {
               {searchResults.map((m) => {
                 const b = wallet.length ? bestOfMerchant(m) : undefined;
                 return (
-                  <li key={m[0]} className="border-b border-[var(--border)] last:border-b-0">
+                  <li key={m[0]} className="relative border-b border-[var(--border)] last:border-b-0">
                     <button type="button" onClick={() => pickMerchant(m[0])}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 pr-14 text-left">
                       <span className="min-w-0">
                         <span className="block truncate font-bold">{m[0]}</span>
                         <span className="block text-xs text-[var(--dim)]">{m[1]}</span>
@@ -150,6 +164,7 @@ export default function CardRewardSearch() {
                         </span>
                       )}
                     </button>
+                    <button type="button" className={`favorite-button absolute right-2 top-1/2 -translate-y-1/2 ${favorites.includes(m[0]) ? "is-favorite" : ""}`} aria-label={`${favorites.includes(m[0]) ? "取消收藏" : "收藏"}${m[0]}`} aria-pressed={favorites.includes(m[0])} onClick={() => toggleFavorite(m[0])}>{favorites.includes(m[0]) ? "★" : "☆"}</button>
                   </li>
                 );
               })}
@@ -196,9 +211,9 @@ export default function CardRewardSearch() {
               {categoryMerchants.map((m) => {
                 const b = wallet.length ? bestOfMerchant(m) : undefined;
                 return (
-                  <li key={m[0]}>
+                  <li key={m[0]} className="relative">
                     <button type="button" onClick={() => pickMerchant(m[0])}
-                      className="flex w-full items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left">
+                      className="flex w-full items-center justify-between gap-3 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 pr-14 text-left">
                       <span className="min-w-0 truncate font-bold">{m[0]}</span>
                       {b && (
                         <span className="flex-none text-right">
@@ -207,19 +222,20 @@ export default function CardRewardSearch() {
                         </span>
                       )}
                     </button>
+                    <button type="button" className={`favorite-button absolute right-2 top-1/2 -translate-y-1/2 ${favorites.includes(m[0]) ? "is-favorite" : ""}`} aria-label={`${favorites.includes(m[0]) ? "取消收藏" : "收藏"}${m[0]}`} aria-pressed={favorites.includes(m[0])} onClick={() => toggleFavorite(m[0])}>{favorites.includes(m[0]) ? "★" : "☆"}</button>
                   </li>
                 );
               })}
             </ul>
           )}
-        </section>
+        </section>}
 
         {/* 結果 */}
         {selected && (
           <section className="mt-6" aria-label="搜尋結果">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-2xl font-black">{selected[0]}</h2>
-              <span className="text-sm font-bold text-[var(--dim)]">{selected[1]}</span>
+              <div className="flex items-center gap-2"><span className="text-sm font-bold text-[var(--dim)]">{selected[1]}</span><button type="button" className={`favorite-button ${favorites.includes(selected[0]) ? "is-favorite" : ""}`} aria-label={`${favorites.includes(selected[0]) ? "取消收藏" : "收藏"}${selected[0]}`} aria-pressed={favorites.includes(selected[0])} onClick={() => toggleFavorite(selected[0])}>{favorites.includes(selected[0]) ? "★" : "☆"}</button></div>
             </div>
             {selected[4] && <p className="mt-1 text-sm text-[var(--dim)]">{selected[4]}</p>}
 
@@ -335,7 +351,7 @@ export default function CardRewardSearch() {
         )}
 
         {/* 我的卡包 */}
-        <section className="mt-10" aria-label="我的卡包">
+        {!resultOnly && <section id="wallet" className="mt-12 scroll-mt-6" aria-label="我的卡包">
           <h2 className="text-2xl font-black">我的卡包（已選 {wallet.length}／{CARDS.length} 張）</h2>
           <p className="mt-1 text-sm text-[var(--dim)]">
             共收錄 {CARDS.length} 張市面主要信用卡。勾選你持有的卡，搜尋結果只從卡包裡排序。等級與方案設定會影響回饋率，設定會存起來。
@@ -384,7 +400,7 @@ export default function CardRewardSearch() {
               );
             })}
           </div>
-        </section>
+        </section>}
 
         <footer className="mt-10 space-y-2 text-sm leading-relaxed text-[var(--dim)]">
           <p>

@@ -12,26 +12,34 @@
 Next.js 15（App Router）+ TypeScript + Tailwind CSS 4
 ├── app/
 │   ├── page.tsx              首頁（掛主元件）
+│   ├── result/page.tsx       商家回饋結果（獨立頁面）
+│   ├── favorites/page.tsx    收藏店家
+│   ├── settings/page.tsx     試算與介面設定
 │   ├── layout.tsx            全站版面與 metadata（SEO 標題/描述）
 │   ├── globals.css           主題變數（淺/深色）與字體
 │   └── api/
 │       ├── cards/route.ts    GET /api/cards   後端供出卡片目錄
 │       └── search/route.ts   GET /api/search  後端版搜尋（給 App/Bot/記帳共用）
 ├── components/
-│   └── CardRewardSearch.tsx  前端主元件：搜尋、卡包勾選、排名、金額試算
+│   ├── AppHeader.tsx         漢堡選單與主要功能導覽
+│   └── CardRewardSearch.tsx  搜尋、收藏、卡包、排名與金額試算
 └── lib/
     ├── data.ts               卡片目錄＋回饋規則引擎（核心資料，更新改這裡）
     ├── merchants.ts          商家資料庫
-    └── wallet.ts             卡包保存（localStorage 免登入版）
+    ├── wallet.ts             卡包保存（localStorage 免登入版）
+    ├── favorites.ts          收藏店家保存（localStorage）
+    └── preferences.ts        試算金額與主題偏好
 ```
 
 前後端分工：
 
 - **前端**：搜尋與排序在瀏覽器即時計算（規則引擎在 `lib/data.ts`），
-  卡包勾選與各卡等級存在 `localStorage`，免登入、換裝置不同步。
+  卡包勾選、收藏店家與偏好存在 `localStorage`，免登入、換裝置不同步。
 - **後端（API routes）**：`/api/cards`、`/api/search` 示範把資料與搜尋
   從伺服器供出。現在資料還是程式碼裡的常數；之後搬到資料庫時，
   只改這兩支 API 的讀取方式，前端改 `fetch` 即可，UI 不用動。
+
+首頁的店家搜尋會導向 `/result?shop=店名`；漢堡選單可以前往搜尋、收藏、卡包與設定。Google 登入尚未連接，跨裝置同步需先建立 Supabase 專案、設定 Google OAuth 與資料表安全政策，再加入登入流程。
 
 ## 本機開發
 
